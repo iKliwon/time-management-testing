@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: time-simulation-app
+  labels:
+    app: time-simulation
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: time-simulation
+  template:
+    metadata:
+      labels:
+        app: time-simulation
+        version: v1
+    spec:
+      containers:
+      - name: time-simulation
+        image: time-simulation:latest
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: time-simulation-config
+        - secretRef:
+            name: time-simulation-secret
+        env:
+        - name: DATA_DIR
+          value: "/app/data"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: data-storage
+          mountPath: /app/data
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        securityContext:
+          runAsUser: 1001
+          runAsGroup: 0
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+      volumes:
+      - name: data-storage
+        persistentVolumeClaim:
+          claimName: time-simulation-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: time-simulation-service
+  labels:
+    app: time-simulation
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  selector:
+    app: time-simulation
+  type: ClusterIP
+
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: time-simulation-route
+  labels:
+    app: time-simulation
+spec:
+  to:
+    kind: Service
+    name: time-simulation-service
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: time-simulation-pvc
+  labels:
+    app: time-simulation
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

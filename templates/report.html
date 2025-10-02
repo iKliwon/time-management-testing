@@ -1,0 +1,280 @@
+<!doctype html>
+<html>
+<head>
+  <title>Daily Report - {{date}}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <style>
+    .time-interval { margin: 2px 0; }
+    .summary-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .status-badge { font-size: 1.1rem; }
+  </style>
+</head>
+<body class="p-4">
+  <div class="container">
+    <div class="row">
+      <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h1><i class="bi bi-calendar-day"></i> Daily Report - {{date}}</h1>
+          <div>
+            <a href="{{ url_for('monthly_report') }}" class="btn btn-outline-info me-2">
+              <i class="bi bi-graph-up"></i> Monthly Report
+            </a>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-left"></i> Back
+            </a>
+          </div>
+        </div>
+        
+        <!-- Daily Navigation -->
+        <div class="card mb-4">
+          <div class="card-body py-2">
+            <div class="d-flex justify-content-center align-items-center">
+              <a href="{{ url_for('report', date=prev_date) }}" class="btn btn-outline-primary me-3">
+                <i class="bi bi-chevron-left"></i> Previous Day
+              </a>
+              <h5 class="mb-0 mx-4">
+                <span class="badge bg-primary fs-6">{{ date }}</span>
+              </h5>
+              <a href="{{ url_for('report', date=next_date) }}" class="btn btn-outline-primary ms-3">
+                Next Day <i class="bi bi-chevron-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-8">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5><i class="bi bi-info-circle"></i> Day Overview</h5>
+            <span class="badge status-badge bg-{% if analysis.status == 'WORK_DAY' %}success{% elif analysis.status == 'OFF_DAY_WORK' %}warning{% else %}secondary{% endif %}">
+              {{ analysis.status.replace('_', ' ').title() }}
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-6">
+                <h6>Schedule Information</h6>
+                <p><strong>Schedule:</strong> {{ schedule_formatted }}</p>
+                <p><strong>Type:</strong> 
+                  <span class="badge bg-{% if analysis.schedule_type == 'OVERNIGHT' %}warning{% elif analysis.schedule_type == 'OFF' %}secondary{% else %}primary{% endif %}">
+                    {{ analysis.schedule_type }}
+                  </span>
+                </p>
+                {% if analysis.shift_dates and analysis.shift_dates|length > 1 %}
+                <p><strong>Shift Dates:</strong> {{ analysis.shift_dates|join(' → ') }}</p>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <h6>Summary</h6>
+                {% set summary = analysis.summary %}
+                <p><strong>Total Worked:</strong> {{ "%.2f"|format(summary.total_worked) }} hours</p>
+                <p><strong>Valid Hours:</strong> {{ "%.2f"|format(summary.valid_hours) }} hours</p>
+                {% if summary.late_minutes > 0 %}
+                <p class="text-warning"><strong>Late Arrival:</strong> {{ summary.late_minutes|int }} minutes</p>
+                {% endif %}
+                {% if summary.early_leave_minutes > 0 %}
+                <p class="text-warning"><strong>Early Leave:</strong> {{ summary.early_leave_minutes|int }} minutes</p>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {% if analysis.intervals %}
+        <div class="card">
+          <div class="card-header">
+            <h5><i class="bi bi-clock-history"></i> Time Intervals</h5>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Duration</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for interval in analysis.intervals %}
+                  <tr>
+                    <td>
+                      <span class="badge bg-{% if interval.type == 'valid_work' %}success{% elif interval.type == 'overtime_before' or interval.type == 'overtime_after' %}info{% elif interval.type == 'offday_work' %}warning{% else %}secondary{% endif %}">
+                        {{ interval.type.replace('_', ' ').title() }}
+                      </span>
+                    </td>
+                    <td>{{ interval.in_time }}</td>
+                    <td>{{ interval.out_time }}</td>
+                    <td>{{ "%.2f"|format(interval.duration) }}h</td>
+                    <td>{{ interval.description }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="card">
+          <div class="card-body text-center">
+            <i class="bi bi-clock text-muted" style="font-size: 3rem;"></i>
+            <h5 class="text-muted mt-3">No Time Intervals</h5>
+            <p class="text-muted">No valid punch pairs found for this date.</p>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Raw Punch Data Management -->
+        <div class="card mt-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5><i class="bi bi-list-check"></i> Raw Punch Data</h5>
+            <a href="{{ url_for('punch_detail', date=date) }}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-gear"></i> Manage Punches
+            </a>
+          </div>
+          <div class="card-body">
+            {% if raw_punches %}
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for punch in raw_punches %}
+                  <tr>
+                    <td>{{ punch[1] }}</td>
+                    <td>
+                      <span class="badge bg-{% if punch[0] == 'in' %}success{% else %}danger{% endif %}">
+                        <i class="bi bi-{% if punch[0] == 'in' %}box-arrow-in-right{% else %}box-arrow-right{% endif %}"></i>
+                        {{ punch[0].upper() }}
+                      </span>
+                    </td>
+                    <td>
+                      <a href="{{ url_for('delete_punch', date=date, punch_type=punch[0], punch_time=punch[1]) }}" 
+                         class="btn btn-sm btn-outline-danger"
+                         onclick="return confirm('Are you sure you want to delete this {{ punch[0] }} punch at {{ punch[1] }}?')">
+                        <i class="bi bi-trash"></i>
+                      </a>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="text-muted text-center">No punch data found for this date.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card summary-card mb-4">
+          <div class="card-body text-center">
+            <h5 class="card-title">
+              <i class="bi bi-stopwatch"></i> Time Summary
+            </h5>
+            {% set summary = analysis.summary %}
+            <div class="row text-center">
+              <div class="col-6">
+                <h3>{{ "%.1f"|format(summary.valid_hours) }}</h3>
+                <small>Valid Hours</small>
+              </div>
+              <div class="col-6">
+                <h3>{{ "%.1f"|format(summary.overtime_before + summary.overtime_after) }}</h3>
+                <small>Overtime Hours</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h6><i class="bi bi-bar-chart"></i> Detailed Breakdown</h6>
+          </div>
+          <div class="card-body">
+            {% set summary = analysis.summary %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>Valid Work:</span>
+                <span class="badge bg-success">{{ "%.2f"|format(summary.valid_hours) }}h</span>
+              </div>
+            </div>
+            
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>OT Before:</span>
+                <span class="badge bg-info">{{ "%.2f"|format(summary.overtime_before) }}h</span>
+              </div>
+            </div>
+            
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>OT After:</span>
+                <span class="badge bg-info">{{ "%.2f"|format(summary.overtime_after) }}h</span>
+              </div>
+            </div>
+            
+            {% if summary.offday_hours > 0 %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>Off-day Work:</span>
+                <span class="badge bg-warning">{{ "%.2f"|format(summary.offday_hours) }}h</span>
+              </div>
+            </div>
+            {% endif %}
+            
+            <hr>
+            
+            {% if summary.late_minutes > 0 %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>Late Arrival:</span>
+                <span class="badge bg-warning">{{ summary.late_minutes|int }}min</span>
+              </div>
+            </div>
+            {% endif %}
+            
+            {% if summary.early_leave_minutes > 0 %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>Early Leave:</span>
+                <span class="badge bg-warning">{{ summary.early_leave_minutes|int }}min</span>
+              </div>
+            </div>
+            {% endif %}
+            
+            {% if summary.gaps_minutes > 0 %}
+            <div class="mb-2">
+              <div class="d-flex justify-content-between">
+                <span>Gaps:</span>
+                <span class="badge bg-secondary">{{ summary.gaps_minutes|int }}min</span>
+              </div>
+            </div>
+            {% endif %}
+            
+            <hr>
+            
+            <div class="d-flex justify-content-between">
+              <strong>Total Worked:</strong>
+              <strong class="badge bg-primary">{{ "%.2f"|format(summary.total_worked) }}h</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

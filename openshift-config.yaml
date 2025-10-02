@@ -1,0 +1,44 @@
+# OpenShift Configuration Map for Environment Variables
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-simulation-config
+  labels:
+    app: time-simulation
+data:
+  FLASK_APP: "app.py"
+  FLASK_RUN_HOST: "0.0.0.0"
+  FLASK_RUN_PORT: "8080"
+  DATA_DIR: "/app/data"
+  FLASK_DEBUG: "false"
+  APP_NAME: "Time Simulation System"
+  APP_VERSION: "1.0.0"
+  LOG_LEVEL: "INFO"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: time-simulation-secret
+  labels:
+    app: time-simulation
+type: Opaque
+stringData:
+  SECRET_KEY: "change-this-in-production-use-random-string"
+
+---
+# Service Monitor for Prometheus (if available)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: time-simulation-monitor
+  labels:
+    app: time-simulation
+spec:
+  selector:
+    matchLabels:
+      app: time-simulation
+  endpoints:
+  - port: http
+    path: /health
+    interval: 30s

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Analysis Testing - Time Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .scenario-card { margin-bottom: 20px; }
+        .log-output { 
+            background-color: #f8f9fa; 
+            border: 1px solid #dee2e6; 
+            padding: 10px; 
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 0.9em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .result-section { margin-top: 20px; }
+        .interval-item {
+            background: linear-gradient(90deg, #e3f2fd 0%, #bbdefb 100%);
+            border-left: 4px solid #2196f3;
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .summary-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border: none;
+        }
+        .alert-flag {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="text-center mb-4">🏢 Business Analysis Testing</h1>
+                <p class="lead text-center">Test various punch scenarios to evaluate system behavior before implementation</p>
+            </div>
+        </div>
+
+        <!-- Preset Scenarios -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>📋 Preset Test Scenarios</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="preset-scenarios">
+                            <div class="text-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading scenarios...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Custom Scenario -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>🔧 Custom Test Scenario</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="custom-test-form">
+                            <div class="mb-3">
+                                <label class="form-label">Scenario Name</label>
+                                <input type="text" class="form-control" id="scenario-name" value="Custom Test">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Schedule</label>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <input type="time" class="form-control" id="schedule-start" value="08:00">
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="time" class="form-control" id="schedule-end" value="17:00">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Punch Events</label>
+                                <div id="punch-events">
+                                    <div class="punch-event mb-2">
+                                        <div class="row">
+                                            <div class="col-4">
+                                                <select class="form-select punch-type">
+                                                    <option value="in">Clock IN</option>
+                                                    <option value="out">Clock OUT</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="time" class="form-control punch-time" value="08:00">
+                                            </div>
+                                            <div class="col-2">
+                                                <button type="button" class="btn btn-sm btn-danger remove-punch">×</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-secondary" id="add-punch">+ Add Punch</button>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">🧪 Run Test</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card result-section" id="results-section" style="display: none;">
+                    <div class="card-header">
+                        <h5>📊 Test Results</h5>
+                    </div>
+                    <div class="card-body" id="results-content">
+                        <!-- Results will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Business Analysis Summary -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="alert alert-info">
+                    <h6><strong>🎯 Testing Objectives:</strong></h6>
+                    <ul class="mb-0">
+                        <li><strong>Duplicate Handling:</strong> Verify system ignores duplicate punches within 5 minutes</li>
+                        <li><strong>Small Gap Processing:</strong> Test auto-pairing for 5-60 minute gaps</li>  
+                        <li><strong>Large Gap Detection:</strong> Ensure >60 minute gaps are flagged for review</li>
+                        <li><strong>Work Time Accuracy:</strong> Confirm no work hours are lost due to processing logic</li>
+                        <li><strong>Business Rules:</strong> Validate overtime calculation and schedule compliance</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Load preset scenarios
+        document.addEventListener('DOMContentLoaded', function() {
+            loadPresetScenarios();
+        });
+
+        function loadPresetScenarios() {
+            fetch('/preset_scenarios')
+                .then(response => response.json())
+                .then(scenarios => {
+                    const container = document.getElementById('preset-scenarios');
+                    container.innerHTML = '';
+                    
+                    scenarios.forEach(scenario => {
+                        const scenarioElement = createPresetScenarioElement(scenario);
+                        container.appendChild(scenarioElement);
+                    });
+                })
+                .catch(error => {
+                    document.getElementById('preset-scenarios').innerHTML = 
+                        '<div class="alert alert-danger">Error loading scenarios: ' + error.message + '</div>';
+                });
+        }
+
+        function createPresetScenarioElement(scenario) {
+            const div = document.createElement('div');
+            div.className = 'card scenario-card';
+            
+            const punchesText = scenario.punches.map(p => `${p.type.toUpperCase()} ${p.time}`).join(', ');
+            
+            div.innerHTML = `
+                <div class="card-body">
+                    <h6 class="card-title">${scenario.name}</h6>
+                    <p class="card-text small">${scenario.description}</p>
+                    <div class="small text-muted mb-2">Punches: ${punchesText}</div>
+                    <div class="small text-success mb-2">Expected: ${scenario.expected}</div>
+                    <button class="btn btn-sm btn-outline-primary" onclick="runPresetScenario('${scenario.name}')">
+                        🧪 Test This Scenario
+                    </button>
+                </div>
+            `;
+            
+            return div;
+        }
+
+        function runPresetScenario(scenarioName) {
+            fetch('/preset_scenarios')
+                .then(response => response.json())
+                .then(scenarios => {
+                    const scenario = scenarios.find(s => s.name === scenarioName);
+                    if (scenario) {
+                        runTest(scenario);
+                    }
+                });
+        }
+
+        // Custom test form handling
+        document.getElementById('custom-test-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const scenario = {
+                name: document.getElementById('scenario-name').value,
+                punches: []
+            };
+
+            document.querySelectorAll('.punch-event').forEach(event => {
+                const type = event.querySelector('.punch-type').value;
+                const time = event.querySelector('.punch-time').value;
+                scenario.punches.push({type, time});
+            });
+
+            runTest(scenario);
+        });
+
+        // Add/remove punch events
+        document.getElementById('add-punch').addEventListener('click', function() {
+            const container = document.getElementById('punch-events');
+            const newEvent = document.querySelector('.punch-event').cloneNode(true);
+            container.appendChild(newEvent);
+            updateRemoveButtons();
+        });
+
+        function updateRemoveButtons() {
+            document.querySelectorAll('.remove-punch').forEach(btn => {
+                btn.onclick = function() {
+                    if (document.querySelectorAll('.punch-event').length > 1) {
+                        btn.closest('.punch-event').remove();
+                    }
+                };
+            });
+        }
+        updateRemoveButtons();
+
+        function runTest(scenario) {
+            const testData = {
+                scenario_name: scenario.name,
+                punches: scenario.punches,
+                schedule_start: document.getElementById('schedule-start').value,
+                schedule_end: document.getElementById('schedule-end').value
+            };
+
+            fetch('/test_scenario', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(testData)
+            })
+            .then(response => response.json())
+            .then(result => {
+                displayResults(result);
+            })
+            .catch(error => {
+                console.error('Test error:', error);
+                alert('Test failed: ' + error.message);
+            });
+        }
+
+        function displayResults(result) {
+            const container = document.getElementById('results-content');
+            
+            // Check for large gap flags in processing log
+            const hasFlags = result.processing_log.some(log => 
+                log.output.includes('LARGE GAP DETECTED') || log.output.includes('ACTION NEEDED')
+            );
+
+            let flagAlert = '';
+            if (hasFlags) {
+                flagAlert = `
+                    <div class="alert alert-flag">
+                        <strong>⚠️ Review Required:</strong> Large gaps detected in punch data. Manual review recommended.
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <h6>📋 Scenario: ${result.scenario_name}</h6>
+                
+                ${flagAlert}
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>🔄 Processing Log:</h6>
+                        <div class="log-output">
+                            ${result.processing_log.map(log => `
+                                <div><strong>${log.punch}</strong></div>
+                                <div>${log.output.replace(/\n/g, '<br>')}</div>
+                                <hr class="my-2">
+                            `).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6>📊 Summary:</h6>
+                        <div class="card summary-card">
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-6"><strong>Clock In:</strong></div>
+                                    <div class="col-6">${result.summary.clock_in || 'N/A'}</div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-6"><strong>Clock Out:</strong></div>
+                                    <div class="col-6">${result.summary.clock_out || 'N/A'}</div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-6"><strong>Total Hours:</strong></div>
+                                    <div class="col-6">${result.summary.total_hours}h</div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-6"><strong>Valid Work:</strong></div>
+                                    <div class="col-6">${result.summary.valid_hours}h</div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-6"><strong>Overtime:</strong></div>
+                                    <div class="col-6">${result.summary.overtime_hours}h</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <h6>⏰ Work Intervals Created:</h6>
+                    ${result.intervals.map((interval, index) => `
+                        <div class="interval-item">
+                            <strong>Session ${index + 1}:</strong> 
+                            ${interval.start} - ${interval.end} 
+                            (${interval.duration}h ${interval.type})
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            document.getElementById('results-section').style.display = 'block';
+            document.getElementById('results-section').scrollIntoView({behavior: 'smooth'});
+        }
+    </script>
+</body>
+</html>

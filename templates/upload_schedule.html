@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+  <title>Upload Schedule - Time Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+</head>
+<body class="p-4">
+  <div class="container">
+    <div class="row">
+      <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h1><i class="bi bi-upload"></i> Upload Schedule</h1>
+          <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back
+          </a>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header">
+            <h5><i class="bi bi-file-earmark-spreadsheet"></i> Upload CSV File</h5>
+          </div>
+          <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+              <div class="mb-3">
+                <label for="csv_file" class="form-label">Select CSV File</label>
+                <input type="file" class="form-control" name="csv_file" id="csv_file" accept=".csv" required>
+                <div class="form-text">
+                  CSV file should contain columns: date, start_time, end_time
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-upload"></i> Upload Schedule
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card mt-4">
+          <div class="card-header">
+            <h5><i class="bi bi-info-circle"></i> CSV Format Requirements</h5>
+          </div>
+          <div class="card-body">
+            <h6>Required Columns:</h6>
+            <ul>
+              <li><code>date</code> - Format: YYYY-MM-DD (e.g., 2025-10-01)</li>
+              <li><code>start_time</code> - Format: HH:MM (e.g., 08:00) or "OFF" for off days</li>
+              <li><code>end_time</code> - Format: HH:MM (e.g., 17:00) or "OFF" for off days</li>
+            </ul>
+
+            <h6 class="mt-3">Special Cases:</h6>
+            <ul>
+              <li><strong>Off Days:</strong> Use "OFF" for both start_time and end_time</li>
+              <li><strong>Overnight Shifts:</strong> End time earlier than start time (e.g., 22:00 to 06:00)</li>
+            </ul>
+
+            <h6 class="mt-3">Example Rows:</h6>
+            <pre class="bg-light p-2 rounded">
+date,start_time,end_time
+2025-10-01,08:00,17:00
+2025-10-02,22:00,06:00
+2025-10-03,OFF,OFF</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5><i class="bi bi-download"></i> Sample CSV</h5>
+            <a href="{{ url_for('download_sample_csv') }}" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-download"></i> Download
+            </a>
+          </div>
+          <div class="card-body">
+            <p class="text-muted">Download a sample CSV file for the current month with various shift types:</p>
+            <ul class="text-sm">
+              <li>Regular day shifts (08:00-17:00)</li>
+              <li>Early shifts (06:00-14:00)</li>
+              <li>Night shifts (22:00-06:00)</li>
+              <li>Weekend off days</li>
+            </ul>
+            
+            <h6 class="mt-3">Preview:</h6>
+            <div class="bg-light p-3 rounded" style="max-height: 300px; overflow-y: auto;">
+              <pre style="font-size: 0.8rem; margin: 0;">{{ sample_csv }}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

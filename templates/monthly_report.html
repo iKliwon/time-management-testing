@@ -1,0 +1,296 @@
+<!doctype html>
+<html>
+<head>
+  <title>Monthly Report - {{ month }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <style>
+    .summary-card { 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+      color: white; 
+    }
+    .daily-row { cursor: pointer; }
+    .daily-row:hover { background-color: #f8f9fa; }
+    .weekend { background-color: #fff3cd; }
+    .off-day { background-color: #f8d7da; }
+    .overtime-day { background-color: #d1ecf1; }
+    .table th { font-size: 0.8rem; white-space: nowrap; }
+    .table td { font-size: 0.85rem; vertical-align: middle; }
+    .table .badge { font-size: 0.75rem; }
+  </style>
+</head>
+<body class="p-4">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h1><i class="bi bi-calendar-month"></i> Monthly Report - {{ month_display }}</h1>
+          <div>
+            <div class="btn-group me-2">
+              <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="bi bi-calendar"></i> Change Month
+              </button>
+              <ul class="dropdown-menu">
+                {% for option in month_options %}
+                <li>
+                  <a class="dropdown-item {% if option.selected %}active{% endif %}" 
+                     href="{{ url_for('monthly_report', month=option.value) }}">
+                    {{ option.label }}
+                  </a>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            <form class="d-inline-flex me-2" method="get">
+              <input type="month" name="month" value="{{ month }}" class="form-control form-control-sm me-1" 
+                     onchange="this.form.submit()" style="width: 150px;">
+              <button type="submit" class="btn btn-sm btn-outline-info">
+                <i class="bi bi-search"></i> Go
+              </button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-left"></i> Back
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly Summary Cards -->
+    <div class="row mb-4">
+      <div class="col-md-2">
+        <div class="card summary-card text-center">
+          <div class="card-body">
+            <h3>{{ format_duration(totals.total_worked) }}</h3>
+            <small>Total Worked</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div class="card text-center border-success">
+          <div class="card-body">
+            <h3 class="text-success">{{ format_duration(totals.valid_hours) }}</h3>
+            <small>Valid Hours</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div class="card text-center border-info">
+          <div class="card-body">
+            <h3 class="text-info">{{ format_duration(totals.overtime_before + totals.overtime_after) }}</h3>
+            <small>Overtime</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div class="card text-center border-warning">
+          <div class="card-body">
+            <h3 class="text-warning">{{ format_duration(totals.offday_hours) }}</h3>
+            <small>Off-day Work</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div class="card text-center border-danger">
+          <div class="card-body">
+            <h3 class="text-danger">{{ totals.late_days }}</h3>
+            <small>Late Days</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <div class="card text-center border-secondary">
+          <div class="card-body">
+            <h3 class="text-secondary">{{ totals.early_leave_days }}</h3>
+            <small>Early Leaves</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Breakdown -->
+    <div class="row">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h5><i class="bi bi-list-ul"></i> Daily Breakdown</h5>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Schedule Start</th>
+                    <th>Schedule End</th>
+                    <th>Actual Start</th>
+                    <th>Actual End</th>
+                    <th>OT1 Start</th>
+                    <th>OT1 End</th>
+                    <th>OT2 Start</th>
+                    <th>OT2 End</th>
+                    <th>OT3 Start</th>
+                    <th>OT3 End</th>
+                    <th>Total</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for day in monthly_data %}
+                    {% set summary = day.analysis.summary %}
+                    {% set details = day.punch_details %}
+                    {% set is_weekend = day.weekday in ['Saturday', 'Sunday'] %}
+                    {% set has_overtime = summary.overtime_before + summary.overtime_after > 0 %}
+                    
+                    <tr class="daily-row {% if is_weekend %}weekend{% elif day.schedule == 'OFF' %}off-day{% elif has_overtime %}overtime-day{% endif %}"
+                        onclick="window.location.href='{{ url_for('report', date=day.date) }}'">
+                      
+                      <!-- Date -->
+                      <td>
+                        <strong>{{ day.date }}</strong>
+                        <br><small class="text-muted">{{ day.weekday[:3] }}</small>
+                      </td>
+                      
+                      <!-- Schedule Start -->
+                      <td>
+                        {% if details.schedule_start %}
+                          <span class="badge bg-primary">{{ details.schedule_start }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- Schedule End -->
+                      <td>
+                        {% if details.schedule_end %}
+                          <span class="badge bg-primary">{{ details.schedule_end }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- Actual Start (Work that overlaps with schedule) -->
+                      <td>
+                        {% if details.actual_start %}
+                          <span class="badge bg-success">{{ details.actual_start }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- Actual End (Work that overlaps with schedule) -->
+                      <td>
+                        {% if details.actual_end %}
+                          <span class="badge bg-danger">{{ details.actual_end }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT1 Start -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 1 %}
+                          <span class="badge bg-info">{{ details.overtime_periods[0].start }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT1 End -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 1 %}
+                          <span class="badge bg-info">{{ details.overtime_periods[0].end }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT2 Start -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 2 %}
+                          <span class="badge bg-warning">{{ details.overtime_periods[1].start }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT2 End -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 2 %}
+                          <span class="badge bg-warning">{{ details.overtime_periods[1].end }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT3 Start -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 3 %}
+                          <span class="badge bg-dark">{{ details.overtime_periods[2].start }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- OT3 End -->
+                      <td>
+                        {% if details.overtime_periods and details.overtime_periods|length >= 3 %}
+                          <span class="badge bg-dark">{{ details.overtime_periods[2].end }}</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- Total Hours -->
+                      <td>
+                        <strong>{{ format_duration(summary.total_worked) }}</strong>
+                        {% if details.overtime_periods|length > 3 %}
+                          <br><small class="text-info">+{{ details.overtime_periods|length - 3 }} more OT</small>
+                        {% endif %}
+                      </td>
+                      
+                      <!-- Action -->
+                      <td>
+                        <a href="{{ url_for('report', date=day.date) }}" class="btn btn-sm btn-outline-primary">
+                          <i class="bi bi-eye"></i>
+                        </a>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="row mt-4">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h6><i class="bi bi-info-circle"></i> Legend</h6>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-6">
+                <p><span class="badge bg-success">WORK_DAY</span> - Regular work day</p>
+                <p><span class="badge bg-warning">OFF_DAY_WORK</span> - Work on scheduled off day</p>
+                <p><span class="badge bg-secondary">NO_PUNCHES</span> - No punches recorded</p>
+              </div>
+              <div class="col-md-6">
+                <p><span class="badge bg-warning">L</span> - Late arrival | <span class="badge bg-warning">E</span> - Early leave</p>
+                <p><span style="background-color: #fff3cd; padding: 2px 8px;">Weekend</span> - Weekend day</p>
+                <p><span style="background-color: #d1ecf1; padding: 2px 8px;">Overtime</span> - Day with overtime</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

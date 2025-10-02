@@ -1,0 +1,38 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: time-simulation-build
+  labels:
+    app: time-simulation
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/your-username/time-simulation.git  # Replace with your Git repository
+      ref: main
+    contextDir: time  # If your code is in a subdirectory
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: time-simulation:latest
+  triggers:
+  - type: ConfigChange
+  - type: GitHub
+    github:
+      secret: webhook-secret  # Replace with your webhook secret
+  - type: ImageChange
+
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: time-simulation
+  labels:
+    app: time-simulation
+spec:
+  lookupPolicy:
+    local: false
